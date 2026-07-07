@@ -39,12 +39,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from egisai._auto_agent import (
-    IdentityRecord,
-    _derive_identity_from_system,
-)
+from egisai._auto_agent import IdentityRecord
 from egisai._patches import has_module
-from egisai._patches._framework import make_identity, patch_method
+from egisai._patches._framework import (
+    _tool_attr_name,
+    extract_tool_names,
+    make_identity,
+    patch_method,
+    resolve_display_name,
+)
 
 FRAMEWORK_SOURCE = "framework:langchain"
 
@@ -70,17 +73,10 @@ def _derive(self_or_executor: Any, *args: Any, **kwargs: Any) -> IdentityRecord 
                 prompt = template
         if not prompt:
             prompt = str(getattr(inner_agent, "system_message", "") or "")
-    tools = getattr(executor, "tools", []) or []
-    tool_names: list[str] = []
-    for t in tools:
-        tn = getattr(t, "name", None)
-        if isinstance(tn, str):
-            tool_names.append(tn)
-    tool_names.sort()
-    if not name and prompt:
-        _, name = _derive_identity_from_system(prompt)
-    if not name:
-        name = "LangChain Agent"
+    tool_names = extract_tool_names(
+        getattr(executor, "tools", []) or [], getters=(_tool_attr_name,)
+    )
+    name = resolve_display_name(name, system_prompt=prompt, default="LangChain Agent")
     return make_identity(
         source=FRAMEWORK_SOURCE,
         display_name=name,

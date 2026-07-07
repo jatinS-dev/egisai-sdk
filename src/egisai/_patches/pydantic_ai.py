@@ -9,12 +9,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from egisai._auto_agent import (
-    IdentityRecord,
-    _derive_identity_from_system,
-)
+from egisai._auto_agent import IdentityRecord
 from egisai._patches import has_module
-from egisai._patches._framework import make_identity, patch_method
+from egisai._patches._framework import (
+    make_identity,
+    patch_method,
+    resolve_display_name,
+)
 
 FRAMEWORK_SOURCE = "framework:pydantic_ai"
 
@@ -37,10 +38,9 @@ def _derive(self_or_agent: Any, *args: Any, **kwargs: Any) -> IdentityRecord | N
     model_name = ""
     if model is not None:
         model_name = str(getattr(model, "name", "") or getattr(model, "model_name", "") or "")
-    if not name and system_prompt:
-        _, name = _derive_identity_from_system(system_prompt)
-    if not name:
-        name = "PydanticAI Agent"
+    name = resolve_display_name(
+        name, system_prompt=system_prompt, default="PydanticAI Agent"
+    )
     return make_identity(
         source=FRAMEWORK_SOURCE,
         display_name=name,

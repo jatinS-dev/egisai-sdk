@@ -11,7 +11,7 @@ from typing import Any
 
 from egisai._auto_agent import IdentityRecord
 from egisai._patches import has_module
-from egisai._patches._framework import make_identity, patch_method
+from egisai._patches._framework import extract_tool_names, make_identity, patch_method
 
 FRAMEWORK_SOURCE = "framework:crewai"
 
@@ -21,18 +21,11 @@ def _derive(self_or_agent: Any, *args: Any, **kwargs: Any) -> IdentityRecord | N
     role = str(getattr(agent, "role", "") or "CrewAI Agent")
     goal = str(getattr(agent, "goal", "") or "")
     backstory = str(getattr(agent, "backstory", "") or "")
-    tools = getattr(agent, "tools", []) or []
-    tool_names: list[str] = []
-    for t in tools:
-        tn = getattr(t, "name", None) or (
-            t.get("name") if isinstance(t, dict) else None
-        )
-        if isinstance(tn, str):
-            tool_names.append(tn)
+    tool_names = extract_tool_names(getattr(agent, "tools", []) or [])
     return make_identity(
         source=FRAMEWORK_SOURCE,
         display_name=role,
-        bundle=("crewai", role, goal, backstory, tuple(sorted(tool_names))),
+        bundle=("crewai", role, goal, backstory, tuple(tool_names)),
     )
 
 
