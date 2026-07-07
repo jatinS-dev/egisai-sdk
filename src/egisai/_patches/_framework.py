@@ -34,6 +34,7 @@ from typing import Any
 
 from egisai._auto_agent import (
     IdentityRecord,
+    _derive_identity_from_system,
     _ensure_agent_id,
     _hash_bundle,
     identity_scope,
@@ -191,6 +192,97 @@ def _safe_derive(
     except Exception:  # noqa: BLE001
         LOGGER.debug("framework identity derive failed", exc_info=True)
         return None
+
+
+# ── Agent-field extraction helpers ──────────────────────────────────
+#
+# Every framework's ``_derive`` plucks the same shapes off an agent
+# object: a list (or dict) of tools whose display names live under
+# slightly different attributes, and a display name that may need a
+# system-prompt fallback. These helpers centralise both so each
+# adapter stays a thin *describe-the-framework* function.
+
+
+def _tool_attr_name(tool: Any) -> Any:
+    """``tool.name`` — the attribute most frameworks expose."""
+    return getattr(tool, "name", None)
+
+
+def _tool_dunder_name(tool: Any) -> Any:
+    """``tool.__name__`` — bare-function tools (e.g. Strands)."""
+    return getattr(tool, "__name__", None)
+
+
+def _tool_dict_name(tool: Any) -> Any:
+    """``tool["name"]`` for dict-shaped tool configs."""
+    return tool.get("name") if isinstance(tool, dict) else None
+
+
+def _tool_metadata_name(tool: Any) -> Any:
+    """``tool.metadata.name`` — LlamaIndex tool metadata."""
+    metadata = getattr(tool, "metadata", None)
+    return getattr(metadata, "name", None) if metadata is not None else None
+
+
+# Default lookup order: an explicit ``.name`` then a dict ``"name"``.
+# Frameworks with extra shapes pass their own ordered ``getters``.
+DEFAULT_TOOL_NAME_GETTERS: tuple[Callable[[Any], Any], ...] = (
+    _tool_attr_name,
+    _tool_dict_name,
+)
+
+
+def extract_tool_names(
+    tools: Any,
+    *,
+    getters: tuple[Callable[[Any], Any], ...] = DEFAULT_TOOL_NAME_GETTERS,
+    sort: bool = True,
+) -> list[str]:
+    """Pull display names off a framework's tool collection.
+
+    ``tools`` may be a ``dict`` (name → tool, as smolagents uses) in
+    which case the keys are the names, or a ``list``/``tuple`` of tool
+    objects. For each list item we try ``getters`` in order and keep
+    the first truthy value (mirroring the ``a or b or c`` chains the
+    adapters used inline). Non-string / missing names are dropped.
+    Anything that isn't a dict/list/tuple yields an empty list.
+
+    Returns the names sorted (the shape every identity bundle hashes)
+    unless ``sort=False``.
+    """
+    names: list[str] = []
+    if isinstance(tools, dict):
+        names = [str(key) for key in tools.keys()]
+    elif isinstance(tools, (list, tuple)):
+        for tool in tools:
+            value: Any = None
+            for getter in getters:
+                value = value or getter(tool)
+            if isinstance(value, str):
+                names.append(value)
+    if sort:
+        names.sort()
+    return names
+
+
+def resolve_display_name(
+    name: str,
+    *,
+    system_prompt: str = "",
+    default: str,
+) -> str:
+    """Resolve an agent display name with a system-prompt fallback.
+
+    Tier 2B frameworks (LangChain, LlamaIndex, PydanticAI) rarely
+    carry an explicit ``name``. When ``name`` is empty we derive one
+    from ``system_prompt`` via NER/regex, and fall back to ``default``
+    when there's nothing to go on.
+    """
+    if not name and system_prompt:
+        _, name = _derive_identity_from_system(system_prompt)
+    if not name:
+        name = default
+    return name
 
 
 # ── Identity construction helpers ───────────────────────────────────

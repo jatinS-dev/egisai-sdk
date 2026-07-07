@@ -10,7 +10,14 @@ from typing import Any
 
 from egisai._auto_agent import IdentityRecord
 from egisai._patches import has_module
-from egisai._patches._framework import make_identity, patch_method
+from egisai._patches._framework import (
+    _tool_attr_name,
+    _tool_dict_name,
+    _tool_dunder_name,
+    extract_tool_names,
+    make_identity,
+    patch_method,
+)
 
 FRAMEWORK_SOURCE = "framework:strands"
 
@@ -19,19 +26,14 @@ def _derive(self_or_agent: Any, *args: Any, **kwargs: Any) -> IdentityRecord | N
     agent = self_or_agent
     name = str(getattr(agent, "name", "") or "Strands Agent")
     system_prompt = str(getattr(agent, "system_prompt", "") or "")
-    tools = getattr(agent, "tools", []) or []
-    tool_names: list[str] = []
-    for t in tools:
-        tn = getattr(t, "name", None) or (
-            getattr(t, "__name__", None)
-            or (t.get("name") if isinstance(t, dict) else None)
-        )
-        if isinstance(tn, str):
-            tool_names.append(tn)
+    tool_names = extract_tool_names(
+        getattr(agent, "tools", []) or [],
+        getters=(_tool_attr_name, _tool_dunder_name, _tool_dict_name),
+    )
     return make_identity(
         source=FRAMEWORK_SOURCE,
         display_name=name,
-        bundle=("strands", name, system_prompt, tuple(sorted(tool_names))),
+        bundle=("strands", name, system_prompt, tuple(tool_names)),
     )
 
 

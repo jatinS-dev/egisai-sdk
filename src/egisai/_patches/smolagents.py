@@ -10,7 +10,12 @@ from typing import Any
 
 from egisai._auto_agent import IdentityRecord
 from egisai._patches import has_module
-from egisai._patches._framework import make_identity, patch_method
+from egisai._patches._framework import (
+    _tool_attr_name,
+    extract_tool_names,
+    make_identity,
+    patch_method,
+)
 
 FRAMEWORK_SOURCE = "framework:smolagents"
 
@@ -26,16 +31,9 @@ def _derive(self_or_agent: Any, *args: Any, **kwargs: Any) -> IdentityRecord | N
         model_id = str(
             getattr(model, "model_id", "") or getattr(model, "model_name", "") or ""
         )
-    tools = getattr(agent, "tools", {}) or {}
-    tool_names: list[str] = []
-    if isinstance(tools, dict):
-        tool_names = sorted(str(k) for k in tools.keys())
-    elif isinstance(tools, (list, tuple)):
-        for t in tools:
-            tn = getattr(t, "name", None)
-            if isinstance(tn, str):
-                tool_names.append(tn)
-        tool_names.sort()
+    tool_names = extract_tool_names(
+        getattr(agent, "tools", {}) or {}, getters=(_tool_attr_name,)
+    )
     return make_identity(
         source=FRAMEWORK_SOURCE,
         display_name=name,

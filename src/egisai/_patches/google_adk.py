@@ -13,7 +13,7 @@ from typing import Any
 
 from egisai._auto_agent import IdentityRecord
 from egisai._patches import has_module
-from egisai._patches._framework import make_identity, patch_method
+from egisai._patches._framework import extract_tool_names, make_identity, patch_method
 
 FRAMEWORK_SOURCE = "framework:adk"
 
@@ -24,18 +24,11 @@ def _derive(self_or_runner: Any, *args: Any, **kwargs: Any) -> IdentityRecord | 
         return None
     name = str(getattr(agent, "name", "") or "ADK Agent")
     instruction = str(getattr(agent, "instruction", "") or "")
-    tools = getattr(agent, "tools", []) or []
-    tool_names: list[str] = []
-    for t in tools:
-        tn = getattr(t, "name", None) or (
-            t.get("name") if isinstance(t, dict) else None
-        )
-        if isinstance(tn, str):
-            tool_names.append(tn)
+    tool_names = extract_tool_names(getattr(agent, "tools", []) or [])
     return make_identity(
         source=FRAMEWORK_SOURCE,
         display_name=name,
-        bundle=("adk", name, instruction, tuple(sorted(tool_names))),
+        bundle=("adk", name, instruction, tuple(tool_names)),
     )
 
 

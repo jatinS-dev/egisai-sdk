@@ -9,12 +9,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from egisai._auto_agent import (
-    IdentityRecord,
-    _derive_identity_from_system,
-)
+from egisai._auto_agent import IdentityRecord
 from egisai._patches import has_module
-from egisai._patches._framework import make_identity, patch_method
+from egisai._patches._framework import (
+    _tool_attr_name,
+    _tool_metadata_name,
+    extract_tool_names,
+    make_identity,
+    patch_method,
+    resolve_display_name,
+)
 
 FRAMEWORK_SOURCE = "framework:llamaindex"
 
@@ -23,20 +27,13 @@ def _derive(self_or_agent: Any, *args: Any, **kwargs: Any) -> IdentityRecord | N
     agent = self_or_agent
     name = str(getattr(agent, "name", "") or "")
     system_prompt = str(getattr(agent, "system_prompt", "") or "")
-    tools = getattr(agent, "tools", []) or []
-    tool_names: list[str] = []
-    for t in tools:
-        metadata = getattr(t, "metadata", None)
-        tn = getattr(metadata, "name", None) if metadata is not None else None
-        if not tn:
-            tn = getattr(t, "name", None)
-        if isinstance(tn, str):
-            tool_names.append(tn)
-    tool_names.sort()
-    if not name and system_prompt:
-        _, name = _derive_identity_from_system(system_prompt)
-    if not name:
-        name = "LlamaIndex Agent"
+    tool_names = extract_tool_names(
+        getattr(agent, "tools", []) or [],
+        getters=(_tool_metadata_name, _tool_attr_name),
+    )
+    name = resolve_display_name(
+        name, system_prompt=system_prompt, default="LlamaIndex Agent"
+    )
     return make_identity(
         source=FRAMEWORK_SOURCE,
         display_name=name,

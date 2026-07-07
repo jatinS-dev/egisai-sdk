@@ -24,7 +24,7 @@ from typing import Any
 
 from egisai._auto_agent import IdentityRecord
 from egisai._patches import has_module
-from egisai._patches._framework import make_identity, patch_method
+from egisai._patches._framework import extract_tool_names, make_identity, patch_method
 
 LOGGER = logging.getLogger("egisai.patches.openai_agents")
 
@@ -50,14 +50,7 @@ def _agent_fields(agent: Any) -> tuple[str, str, list[str]]:
         name = str(getattr(agent, "name", "") or "")
         instructions = str(getattr(agent, "instructions", "") or "")
         tools = getattr(agent, "tools", []) or []
-    tool_names: list[str] = []
-    if isinstance(tools, (list, tuple)):
-        for t in tools:
-            tn = getattr(t, "name", None) or (
-                t.get("name") if isinstance(t, dict) else None
-            )
-            if isinstance(tn, str):
-                tool_names.append(tn)
+    tool_names = extract_tool_names(tools, sort=False)
     return name, instructions, tool_names
 
 
