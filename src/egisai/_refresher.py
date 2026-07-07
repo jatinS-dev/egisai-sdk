@@ -66,7 +66,7 @@ def _sse_listen_loop() -> None:
         try:
             refresh_now()
         except Exception:  # noqa: BLE001
-            pass
+            LOGGER.debug("refresh after SSE disconnect failed", exc_info=True)
         if _stop_event.wait(timeout=backoff):
             return
         backoff = min(backoff * 2, 30.0)

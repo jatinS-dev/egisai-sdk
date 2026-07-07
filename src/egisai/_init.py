@@ -310,21 +310,21 @@ def shutdown() -> None:
     try:
         stop_refresher()
     except Exception:  # noqa: BLE001
-        pass
+        LOGGER.debug("shutdown: stopping refresher failed", exc_info=True)
     try:
         stop_logger()
     except Exception:  # noqa: BLE001
-        pass
+        LOGGER.debug("shutdown: stopping logger failed", exc_info=True)
     try:
         close_client()
     except Exception:  # noqa: BLE001
-        pass
+        LOGGER.debug("shutdown: closing HTTP client failed", exc_info=True)
     try:
         from egisai._evaluator import _close_semantic_blocker
 
         _close_semantic_blocker()
     except Exception:  # noqa: BLE001
-        pass
+        LOGGER.debug("shutdown: closing semantic blocker failed", exc_info=True)
 
 
 def diagnostics() -> dict[str, object]:
