@@ -139,7 +139,7 @@ def stop_worker(timeout: float = 2.0) -> None:
         if remaining:
             post_events(remaining)
     except Exception:  # noqa: BLE001
-        pass
+        LOGGER.warning("egisai final audit flush on shutdown failed", exc_info=True)
     _stop_event.set()
     if _thread.is_alive():
         _thread.join(timeout=timeout)

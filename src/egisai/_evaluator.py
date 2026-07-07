@@ -257,7 +257,7 @@ def _close_semantic_blocker() -> None:
     try:
         _blocker.close()
     except Exception:  # noqa: BLE001
-        pass
+        LOGGER.debug("closing semantic blocker failed", exc_info=True)
     _blocker = None
 
 

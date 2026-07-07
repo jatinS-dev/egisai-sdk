@@ -208,7 +208,7 @@ class SemanticBlocker:
         try:
             self._http_client.close()
         except Exception:  # noqa: BLE001
-            pass
+            LOGGER.debug("semantic blocker: sync client close failed", exc_info=True)
         if self._async_http_client is not None:
             try:
                 # An async client must be closed inside a running loop.
@@ -226,7 +226,9 @@ class SemanticBlocker:
                 except RuntimeError:
                     asyncio.run(client.aclose())
             except Exception:  # noqa: BLE001
-                pass
+                LOGGER.debug(
+                    "semantic blocker: async client close failed", exc_info=True
+                )
 
     # ── Internals ─────────────────────────────────────────────────────
 
